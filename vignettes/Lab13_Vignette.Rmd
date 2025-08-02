@@ -1,0 +1,188 @@
+---
+title: "Lab13_Vignette"
+author: "Kelsey Korb"
+date: "`r Sys.Date()`"
+output:
+  rmarkdown::html_document:
+    toc: true
+    toc_float: true
+vignette: >
+  %\VignetteIndexEntry{Lab13_Vignette}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(Math4753KORBLab13)
+library(ggplot2)
+library(dplyr)
+```
+
+# Nature of Package
+
+# Task 1
+
+We will use the data source *spruce* throughout this package. The package contains the breast height diameter and height measurements of various spruce trees. Below is an example of the dataset.
+
+```{r}
+head(spruce)
+```
+
+# Task 2
+
+We will build a visualization of the spruce data set in a scatter plot.
+
+```{r}
+ggplot(spruce, aes(x = BHDiameter, y = Height)) +
+  geom_point(col = "steelblue", size = 2) +
+  labs(
+    title = "Korb: Spruce Tree Height vs. Diameter",
+    x = "BHDiameter",
+    y = "Height"
+  )
+```
+
+Observing these dots, we can visually determine that there is a positive correlation between the diameter and height of spruce trees. We will further explore the statistical definitions of this relationship.
+
+# Task 3
+
+Our next graph includes a locally weighted regression curve (LOESS). This curve models the relationship between diameter and height by fitting simple regressions to localized subsets of the data. Unlike a global linear model, LOESS does not assume a single mathematical form for the entire dataset. Instead, it adapts to the data's structure in different regions, allowing for flexible, nonlinear trends.
+We also include a confidence interval around the LOESS curve, which reflects the uncertainty in the estimated relationship at each point.
+
+```{r}
+ggplot(spruce, aes(x = BHDiameter, y = Height)) +
+  geom_point(color = "steelblue", size = 2) +
+  geom_smooth(method = "loess", se = TRUE, color = "blue", fill = "grey") +
+  labs(
+    title = "Korb: Spruce Tree Height vs. Diameter",
+    x = "BHDiameter",
+    y = "Height"
+  )
+```
+
+The shaded confidence interval around the LOESS curve reflects the local precision of the fit. Because LOESS uses subsets of nearby data points, regions with dense, consistent data will yield narrower confidence intervals, indicating greater certainty in the estimated trend. Conversely, areas with sparser or more variable data will show wider intervals, reflecting increased uncertainty in the local fit.
+
+The LOESS curve displays a slight curvature, rising steeply at lower diameters and gradually leveling off as diameter increases. This pattern suggests a nonlinear relationship between diameter and height, with diminishing returns in height gain as trees grow wider.
+
+# Task 4
+
+We will build a linear model and mathmatically describe the relationship between height and diameter.
+
+```{r}
+model <- lm(Height ~ BHDiameter, data = spruce)
+
+summary(model)
+```
+
+This model suggests a strong, positive linear relationship between tree diameter and height. The fit is reasonably good, and the predictor is statistically significant. However, about 34% of the variation in height remains unexplained.
+
+We have defined our predictor model to be,
+
+$$
+\begin{align}
+\widehat{Height} &= \hat{\beta}_0 + \hat{\beta}_1 \cdot BHDiameter \\
+                 &= 9.14684 + 0.48147 \cdot BHDiameter
+\end{align}
+$$
+
+# Task 5
+
+We have proved there exists a linear relationship between spruce height and diameter. We will now visualize the linear function.
+
+```{r}
+ggplot(spruce, aes(x = BHDiameter, y = Height)) +
+  geom_point(color = "steelblue", size = 2) +
+  stat_smooth(method = "lm", se = TRUE, color = "blue", fill = "grey") +
+  labs(
+    title = "Korb: Spruce Tree Height vs. Diameter",
+    x = "BHDiameter",
+    y = "Height"
+  )
+```
+
+This graph is a visual representation of our defined relationship,
+
+$$
+\begin{align}
+\widehat{Height} &= \hat{\beta}_0 + \hat{\beta}_1 \cdot BHDiameter \\
+                 &= 9.14684 + 0.48147 \cdot BHDiameter
+\end{align}
+$$
+
+The visualization matches what we know. The *y-intercept* occurs at $y \approx 9.15$ and for each unit increase in diameter, height grows by approximatly $0.48$.
+
+# Task 6
+
+```{r}
+spruce_modified <- spruce %>%
+  mutate(
+    fitted = predict(lm(Height ~ BHDiameter, data = .)),
+    residual = Height - fitted
+  )
+
+ggplot(spruce_modified, aes(x = fitted, y = residual)) +
+  geom_point(color = "steelblue", size = 2) +
+  stat_smooth(method = "loess", se = TRUE, color = "blue", fill = "grey") +
+  labs(
+    title = "Korb: Spruce Residuals vs. Fitted Values",
+    x = "Fitted Values (Ŷ)",
+    y = "Residuals (rᵢ)"
+  )
+```
+
+## What the Residual Tells Us
+
+The residuals vs. fitted values plot reveals a distinct curvature in the LOESS smoother, with residuals tending to be negative at low fitted values, positive in the middle, and negative again at high fitted values. This pattern suggests that the linear model may be underfitting the data—specifically, it fails to capture a nonlinear relationship between diameter and height. Additionally, the confidence interval widens slightly at the extremes, hinting at heteroscedasticity, where the variability of residuals increases for larger trees. These features violate the classical linear model assumption that residuals are independent and identically distributed with constant variance. Overall, the graph suggests that a more flexible model may better capture the underlying structure of the data.
+
+## Shape of Trend
+
+The trend in the plot has a curved, parabolic shape. It starts low, rises to a peak around the middle of the fitted values, and then declines again. This suggests a nonlinear pattern in the residuals, indicating that the linear model may not fully capture the relationship between diameter and height.
+
+# Task 7
+
+## Coding Quadratic
+
+In R, when specifying a model formula inside functions like lm(), the caret (^) symbol has special meaning: it denotes interactions and polynomial expansion, not exponentiation. So if we write:
+
+```{r}
+lm(Height ~ BHDiameter^2, data = spruce)
+```
+
+R interprets *BHDiameter^2* as a request for main effects and interactions up to the second order, not as squaring the variable. This is part of R's symbolic formula parsing system.
+
+To ensure that BHDiameter^2 is treated as arithmetic squaring, not symbolic expansion, we must wrap it in the “as-is” operator I()
+
+This tells R: “Don’t interpret ^ as a formula operator—just square the variable like usual.
+
+## Quadratic Model
+
+```{r}
+model <- lm(Height ~ BHDiameter + I(BHDiameter^2), data = spruce)
+
+summary(model)
+```
+
+# Task 8
+
+## Model Comparison
+
+The comparison between the linear and quadratic models reveals a clear improvement in model fit when the quadratic term is included. The linear model, which regresses height on breast height diameter (BHDiameter), yields an adjusted $R^2$ of **0.6468**, indicating that approximately 64.7% of the variability in tree height is explained by diameter alone. In contrast, the quadratic model, which includes both BHDiameter and its squared term I(BHDiameter^2), achieves a higher adjusted $R^2$ of **0.7604**, meaning it explains about 76.0% of the variability—an increase of over 11 percentage points.
+Additionally, the residual standard error decreases from **1.678** in the linear model to **1.382** in the quadratic model, suggesting tighter residuals and better predictive accuracy. The significance of the quadratic term (p = 0.000227) confirms that the curvature it introduces is statistically meaningful. Based on the improved adjusted $R^2$, lower residual error, and significant quadratic term, the quadratic model is the better choice for capturing the relationship between diameter and height in this dataset.
+
+## Equation
+
+$$
+\widehat{\text{Height}} = 0.860896 + 1.469592 \cdot \text{BHDiameter} - 0.027457 \cdot \text{BHDiameter}^2
+$$
+
+# Task 9
+
+We have put our three regression models into a SHINY app. We have also build in the capacility to remove points on the graph and in turn activly changing the regression curve.
+
